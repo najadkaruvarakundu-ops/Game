@@ -55,7 +55,7 @@ data class CloudWorldBundle(
 )
 
 class GameViewModel(
-    private val repository: BharatWorldRepository,
+    private val repository: BharatWorldRepository?,
     private val currentUserId: String,
     private val initialDisplayName: String
 ) : ViewModel() {
@@ -101,21 +101,50 @@ class GameViewModel(
     private var hasTeleportedInitialProfile = false
     private var latestBundle: CloudWorldBundle? = null
 
-    val cloudState: StateFlow<UiState<CloudWorldBundle>> = combine(
-        repository.observeProfile(currentUserId),
-        repository.observeProperties(currentUserId),
-        repository.observeVehicles(currentUserId)
-    ) { profile, properties, vehicles ->
-        val effectiveProfile = profile ?: PlayerProfile(
-            userId = currentUserId,
-            displayName = initialDisplayName.ifBlank { "Bharat Explorer" }
-        )
+    private val _guestBundle = MutableStateFlow(
         CloudWorldBundle(
-            profile = effectiveProfile,
-            properties = properties,
-            vehicles = vehicles
+            profile = PlayerProfile(
+                id = currentUserId,
+                userId = currentUserId,
+                displayName = initialDisplayName.ifBlank { "Guest Explorer" }
+            ),
+            properties = emptyList(),
+            vehicles = listOf(
+                OwnedVehicle(
+                    id = "veh_starter_hatch",
+                    userId = currentUserId,
+                    modelKey = VehicleModelKey.HATCHBACK.name,
+                    nickname = "Desi Swift",
+                    paintColor = VehicleModelKey.HATCHBACK.defaultPaint,
+                    accentColor = VehicleModelKey.HATCHBACK.defaultAccent,
+                    speedUpgrade = 1L,
+                    parkedZone = WorldZone.VILLAGE.name
+                )
+            )
         )
-    }
+    )
+
+    val cloudState: StateFlow<UiState<CloudWorldBundle>> = (
+        if (repository != null) {
+            combine(
+                repository.observeProfile(currentUserId),
+                repository.observeProperties(currentUserId),
+                repository.observeVehicles(currentUserId)
+            ) { profile, properties, vehicles ->
+                val effectiveProfile = profile ?: PlayerProfile(
+                    userId = currentUserId,
+                    displayName = initialDisplayName.ifBlank { "Bharat Explorer" }
+                )
+                CloudWorldBundle(
+                    profile = effectiveProfile,
+                    properties = properties,
+                    vehicles = vehicles
+                )
+            }
+        } else {
+            _guestBundle
+        }
+        )
         .map<CloudWorldBundle, UiState<CloudWorldBundle>> { bundle ->
             latestBundle = bundle
             worldState.applyProfile(bundle.profile, teleportToSaved = !hasTeleportedInitialProfile)
@@ -140,9 +169,11 @@ class GameViewModel(
         )
 
     init {
-        viewModelScope.launch {
-            repository.ensureStarterData(initialDisplayName).onFailure { err ->
-                showBanner("Cloud sync warning: ${err.localizedMessage ?: "retrying..."}")
+        if (repository != null) {
+            viewModelScope.launch {
+                repository.ensureStarterData(initialDisplayName).onFailure { err ->
+                    showBanner("Cloud sync warning: ${err.localizedMessage ?: "retrying..."}")
+                }
             }
         }
 
@@ -234,9 +265,20 @@ class GameViewModel(
     fun saveProgressNow() {
         val bundle = latestBundle ?: return
         val t = worldState.snapshotTelemetry()
+        val repo = repository
+        if (repo == null) {
+            _guestBundle.value = _guestBundle.value.copy(
+                profile = _guestBundle.value.profile.copy(
+                    posX = t.playerX.coerceIn(-450f, 450f).toDouble(),
+                    posZ = t.playerZ.coerceIn(-450f, 450f).toDouble()
+                )
+            )
+            showBanner("Saved locally (Guest Mode — configure Firebase for cloud sync)")
+            return
+        }
         viewModelScope.launch {
             _isSaving.value = true
-            val res = repository.saveWorldProgress(
+            val res = repo.saveWorldProgress(
                 virtualCoins = bundle.profile.virtualCoins,
                 level = bundle.profile.level,
                 xp = bundle.profile.xp,
@@ -260,9 +302,29 @@ class GameViewModel(
         skinTone: String,
         hatStyle: HatStyle
     ) {
+        val repo = repository
+        if (repo == null) {
+            val cleanName = displayName.trim().take(30)
+            if (cleanName.length < 2) {
+                showBanner("Player name must be at least 2 characters.")
+                return
+            }
+            _guestBundle.value = _guestBundle.value.copy(
+                profile = _guestBundle.value.profile.copy(
+                    displayName = cleanName,
+                    spawnZone = spawnZone.name,
+                    shirtColor = shirtColor,
+                    pantsColor = pantsColor,
+                    skinTone = skinTone,
+                    hatStyle = hatStyle.name
+                )
+            )
+            showBanner("Character & profile saved locally!")
+            return
+        }
         viewModelScope.launch {
             _isSaving.value = true
-            val res = repository.updateProfileCustomization(
+            val res = repo.updateProfileCustomization(
                 displayName = displayName,
                 spawnZone = spawnZone,
                 shirtColor = shirtColor,
@@ -289,9 +351,34 @@ class GameViewModel(
         val newBalance = bundle.profile.virtualCoins - lot.virtualCoinCost
         val deedName = "Deed: ${lot.name}".take(38)
         val updatedInv = (bundle.profile.inventoryItems + deedName).distinct().take(40)
+        val repo = repository
+        if (repo == null) {
+            val owned = OwnedProperty(
+                id = lot.catalogId,
+                userId = currentUserId,
+                catalogId = lot.catalogId,
+                propertyName = lot.name.take(60),
+                propertyType = lot.type.name,
+                builtHouseTier = lot.initialTier.name,
+                wallColor = lot.defaultWallHex,
+                roofColor = lot.defaultRoofHex,
+                furnitureCount = if (lot.initialTier == BuiltHouseTier.EMPTY) 0L else 2L,
+                gardenEnabled = false,
+                garageEnabled = false
+            )
+            _guestBundle.value = _guestBundle.value.copy(
+                profile = _guestBundle.value.profile.copy(
+                    virtualCoins = newBalance.coerceAtLeast(0L),
+                    inventoryItems = updatedInv
+                ),
+                properties = _guestBundle.value.properties + owned
+            )
+            showBanner("Purchased ${lot.name}! Visit it in the 3D world.")
+            return
+        }
         viewModelScope.launch {
             _isSaving.value = true
-            val res = repository.purchaseProperty(lot, newBalance, updatedInv)
+            val res = repo.purchaseProperty(lot, newBalance, updatedInv)
             _isSaving.value = false
             res.onSuccess {
                 showBanner("Purchased ${lot.name}! Visit it in the 3D world.")
@@ -327,9 +414,38 @@ class GameViewModel(
         }
         val newBalance = if (cost > 0L) bundle.profile.virtualCoins - cost else null
         val newFurn = (property.furnitureCount + addFurnitureDelta).coerceIn(0L, 50L)
+        val repo = repository
+        if (repo == null) {
+            val cleanName = newName.trim().ifBlank { "My Home" }.take(60)
+            val finalName = if (cleanName.length < 2) "My Home" else cleanName
+            _guestBundle.value = _guestBundle.value.copy(
+                profile = if (newBalance != null) {
+                    _guestBundle.value.profile.copy(virtualCoins = newBalance.coerceAtLeast(0L))
+                } else {
+                    _guestBundle.value.profile
+                },
+                properties = _guestBundle.value.properties.map { existing ->
+                    if (existing.id == property.id) {
+                        existing.copy(
+                            propertyName = finalName,
+                            builtHouseTier = targetTier.name,
+                            wallColor = wallColor,
+                            roofColor = roofColor,
+                            furnitureCount = newFurn,
+                            gardenEnabled = gardenEnabled,
+                            garageEnabled = garageEnabled
+                        )
+                    } else {
+                        existing
+                    }
+                }
+            )
+            showBanner("$finalName updated live in 3D world!")
+            return
+        }
         viewModelScope.launch {
             _isSaving.value = true
-            val res = repository.updateProperty(
+            val res = repo.updateProperty(
                 propertyId = property.id,
                 propertyName = newName,
                 builtHouseTier = targetTier,
@@ -360,9 +476,28 @@ class GameViewModel(
             return
         }
         val newBalance = bundle.profile.virtualCoins - model.coinPrice
+        val repo = repository
+        if (repo == null) {
+            val owned = OwnedVehicle(
+                id = "veh_${model.name.lowercase()}",
+                userId = currentUserId,
+                modelKey = model.name,
+                nickname = model.displayName.take(40),
+                paintColor = model.defaultPaint,
+                accentColor = model.defaultAccent,
+                speedUpgrade = 1L,
+                parkedZone = WorldZone.CITY.name
+            )
+            _guestBundle.value = _guestBundle.value.copy(
+                profile = _guestBundle.value.profile.copy(virtualCoins = newBalance.coerceAtLeast(0L)),
+                vehicles = _guestBundle.value.vehicles + owned
+            )
+            showBanner("${model.displayName} added to your Garage!")
+            return
+        }
         viewModelScope.launch {
             _isSaving.value = true
-            val res = repository.purchaseVehicle(model, newBalance)
+            val res = repo.purchaseVehicle(model, newBalance)
             _isSaving.value = false
             res.onSuccess {
                 showBanner("${model.displayName} added to your Garage!")
@@ -387,9 +522,36 @@ class GameViewModel(
             return
         }
         val newBalance = if (upgradeCost > 0L) bundle.profile.virtualCoins - upgradeCost else null
+        val repo = repository
+        if (repo == null) {
+            val cleanNick = nickname.trim().ifBlank { "My Ride" }.take(40)
+            val finalNick = if (cleanNick.length < 2) "My Ride" else cleanNick
+            _guestBundle.value = _guestBundle.value.copy(
+                profile = if (newBalance != null) {
+                    _guestBundle.value.profile.copy(virtualCoins = newBalance.coerceAtLeast(0L))
+                } else {
+                    _guestBundle.value.profile
+                },
+                vehicles = _guestBundle.value.vehicles.map { existing ->
+                    if (existing.id == vehicle.id) {
+                        existing.copy(
+                            nickname = finalNick,
+                            paintColor = paintColor,
+                            accentColor = accentColor,
+                            speedUpgrade = nextLevel,
+                            parkedZone = _hudTelemetry.value.currentZone.name
+                        )
+                    } else {
+                        existing
+                    }
+                }
+            )
+            showBanner("Saved $finalNick customizations!")
+            return
+        }
         viewModelScope.launch {
             _isSaving.value = true
-            val res = repository.updateVehicle(
+            val res = repo.updateVehicle(
                 vehicleId = vehicle.id,
                 nickname = nickname,
                 paintColor = paintColor,
@@ -426,9 +588,22 @@ class GameViewModel(
         }
         val t = worldState.snapshotTelemetry()
         val updatedItems = (bundle.profile.inventoryItems + item.name).take(40)
+        val repo = repository
+        if (repo == null) {
+            _guestBundle.value = _guestBundle.value.copy(
+                profile = _guestBundle.value.profile.copy(
+                    virtualCoins = (bundle.profile.virtualCoins - item.coinCost).coerceAtLeast(0L),
+                    posX = t.playerX.coerceIn(-450f, 450f).toDouble(),
+                    posZ = t.playerZ.coerceIn(-450f, 450f).toDouble(),
+                    inventoryItems = updatedItems
+                )
+            )
+            showBanner("Bought ${item.name}!")
+            return
+        }
         viewModelScope.launch {
             _isSaving.value = true
-            val res = repository.saveWorldProgress(
+            val res = repo.saveWorldProgress(
                 virtualCoins = bundle.profile.virtualCoins - item.coinCost,
                 level = bundle.profile.level,
                 xp = bundle.profile.xp,
@@ -484,8 +659,22 @@ class GameViewModel(
             val newLevel = 1L + (newXp / 300L)
             val t = worldState.snapshotTelemetry()
             showBanner("Discovered ${zone.title}! +₹c $bonusCoins & +60 XP")
+            val repo = repository
+            if (repo == null) {
+                _guestBundle.value = _guestBundle.value.copy(
+                    profile = _guestBundle.value.profile.copy(
+                        virtualCoins = bundle.profile.virtualCoins + bonusCoins,
+                        level = newLevel,
+                        xp = newXp,
+                        posX = t.playerX.coerceIn(-450f, 450f).toDouble(),
+                        posZ = t.playerZ.coerceIn(-450f, 450f).toDouble(),
+                        discoveredZones = newZones
+                    )
+                )
+                return
+            }
             viewModelScope.launch {
-                repository.saveWorldProgress(
+                repo.saveWorldProgress(
                     virtualCoins = bundle.profile.virtualCoins + bonusCoins,
                     level = newLevel,
                     xp = newXp,
@@ -506,8 +695,22 @@ class GameViewModel(
         val newLevel = 1L + (newXp / 300L)
         val t = worldState.snapshotTelemetry()
         showBanner("Mission Complete: ${mission.title}! +₹c ${mission.rewardCoins} • +${mission.rewardXp} XP")
+        val repo = repository
+        if (repo == null) {
+            _guestBundle.value = _guestBundle.value.copy(
+                profile = _guestBundle.value.profile.copy(
+                    virtualCoins = newCoins,
+                    level = newLevel,
+                    xp = newXp,
+                    posX = t.playerX.coerceIn(-450f, 450f).toDouble(),
+                    posZ = t.playerZ.coerceIn(-450f, 450f).toDouble(),
+                    missionsCompleted = bundle.profile.missionsCompleted + 1L
+                )
+            )
+            return
+        }
         viewModelScope.launch {
-            repository.saveWorldProgress(
+            repo.saveWorldProgress(
                 virtualCoins = newCoins,
                 level = newLevel,
                 xp = newXp,

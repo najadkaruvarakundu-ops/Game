@@ -1,7 +1,7 @@
 package com.example.data
 
 import android.content.Context
-import com.example.R
+import com.example.auth.resolveFirestoreDatabaseId
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
@@ -24,7 +24,9 @@ class BharatWorldRepository(
 ) {
     constructor(context: Context) : this(
         FirebaseFirestore.getInstance(
-            context.applicationContext.getString(R.string.firestore_database_id)
+            checkNotNull(resolveFirestoreDatabaseId(context.applicationContext)) {
+                "firestore_database_id resource is missing"
+            }
         )
     )
 
