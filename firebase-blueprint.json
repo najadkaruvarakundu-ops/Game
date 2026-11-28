@@ -1,0 +1,247 @@
+{
+  "entities": {
+    "PlayerProfile": {
+      "title": "PlayerProfile",
+      "description": "Cloud-saved player profile, character customization, economy balance, and open-world progress for Bharat World.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the player (immutable)."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Player display name (2 to 30 characters)."
+        },
+        "spawnZone": {
+          "type": "string",
+          "enum": ["VILLAGE", "HIGHWAY", "CITY", "RESIDENTIAL", "PARK"],
+          "description": "Preferred spawn zone in the open world."
+        },
+        "virtualCoins": {
+          "type": "integer",
+          "description": "In-game virtual currency balance earned from missions (separate from proposed real-money prices)."
+        },
+        "level": {
+          "type": "integer",
+          "description": "Player progression level."
+        },
+        "xp": {
+          "type": "integer",
+          "description": "Accumulated experience points."
+        },
+        "shirtColor": {
+          "type": "string",
+          "description": "Hex color for player character shirt."
+        },
+        "pantsColor": {
+          "type": "string",
+          "description": "Hex color for player character pants."
+        },
+        "skinTone": {
+          "type": "string",
+          "description": "Hex color for player character skin tone."
+        },
+        "hatStyle": {
+          "type": "string",
+          "enum": ["NONE", "CAP", "TURBAN", "HELMET"],
+          "description": "Equipped headwear style."
+        },
+        "posX": {
+          "type": "number",
+          "description": "Last saved X coordinate in the 3D world."
+        },
+        "posZ": {
+          "type": "number",
+          "description": "Last saved Z coordinate in the 3D world."
+        },
+        "missionsCompleted": {
+          "type": "integer",
+          "description": "Total completed delivery, racing, job, and exploration missions."
+        },
+        "discoveredZones": {
+          "type": "array",
+          "description": "List of discovered open-world zone IDs (max 10)."
+        },
+        "inventoryItems": {
+          "type": "array",
+          "description": "List of owned inventory item names (max 40)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of profile creation (clients must submit FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update (clients must submit FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "spawnZone",
+        "virtualCoins",
+        "level",
+        "xp",
+        "shirtColor",
+        "pantsColor",
+        "skinTone",
+        "hatStyle",
+        "posX",
+        "posZ",
+        "missionsCompleted",
+        "discoveredZones",
+        "inventoryItems",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OwnedProperty": {
+      "title": "OwnedProperty",
+      "description": "Player-owned land plot or house with customization, furniture, garden, and garage upgrades.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the property owner (immutable)."
+        },
+        "catalogId": {
+          "type": "string",
+          "description": "World plot identifier linking to a 3D world lot."
+        },
+        "propertyName": {
+          "type": "string",
+          "description": "Display name of the property (2 to 60 characters)."
+        },
+        "propertyType": {
+          "type": "string",
+          "enum": ["LAND", "STARTER_HOUSE", "MODERN_HOUSE", "LUXURY_HOUSE", "PREMIUM_MANSION"],
+          "description": "Original property type."
+        },
+        "builtHouseTier": {
+          "type": "string",
+          "enum": ["EMPTY", "STARTER_HOUSE", "MODERN_HOUSE", "LUXURY_HOUSE", "PREMIUM_MANSION"],
+          "description": "Current built structure tier rendered in the 3D world."
+        },
+        "wallColor": {
+          "type": "string",
+          "description": "Hex color of exterior walls."
+        },
+        "roofColor": {
+          "type": "string",
+          "description": "Hex color of roof tiles."
+        },
+        "furnitureCount": {
+          "type": "integer",
+          "description": "Number of placed interior furniture pieces (0 to 50)."
+        },
+        "gardenEnabled": {
+          "type": "boolean",
+          "description": "Whether a garden is built on the property."
+        },
+        "garageEnabled": {
+          "type": "boolean",
+          "description": "Whether a private garage is built on the property."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of purchase (clients must submit FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last customization (clients must submit FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "catalogId",
+        "propertyName",
+        "propertyType",
+        "builtHouseTier",
+        "wallColor",
+        "roofColor",
+        "furnitureCount",
+        "gardenEnabled",
+        "garageEnabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OwnedVehicle": {
+      "title": "OwnedVehicle",
+      "description": "Player-owned car or motorcycle with paint customization, upgrades, and parking zone.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the vehicle owner (immutable)."
+        },
+        "modelKey": {
+          "type": "string",
+          "enum": ["HATCHBACK", "SUV", "SPORT_SEDAN", "MOTORCYCLE", "AUTO_RICKSHAW"],
+          "description": "3D vehicle model identifier."
+        },
+        "nickname": {
+          "type": "string",
+          "description": "Custom vehicle nickname (2 to 40 characters)."
+        },
+        "paintColor": {
+          "type": "string",
+          "description": "Primary body hex color."
+        },
+        "accentColor": {
+          "type": "string",
+          "description": "Secondary trim hex color."
+        },
+        "speedUpgrade": {
+          "type": "integer",
+          "description": "Engine tuning tier from 1 to 5."
+        },
+        "parkedZone": {
+          "type": "string",
+          "enum": ["VILLAGE", "HIGHWAY", "CITY", "RESIDENTIAL", "PARK"],
+          "description": "Garage or zone where the vehicle is parked."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of purchase (clients must submit FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last customization (clients must submit FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "modelKey",
+        "nickname",
+        "paintColor",
+        "accentColor",
+        "speedUpgrade",
+        "parkedZone",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/PlayerProfile" },
+      "description": "Per-user cloud-saved player profile, customization, virtual currency, and world progress."
+    },
+    "/users/{userId}/properties/{propertyId}": {
+      "schema": { "$ref": "#/entities/OwnedProperty" },
+      "description": "User-owned land plots and customizable houses rendered in the 3D open world."
+    },
+    "/users/{userId}/vehicles/{vehicleId}": {
+      "schema": { "$ref": "#/entities/OwnedVehicle" },
+      "description": "User-owned vehicles stored in the player garage with custom paint and upgrades."
+    }
+  }
+}

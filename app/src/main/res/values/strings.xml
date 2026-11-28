@@ -1,0 +1,28 @@
+<resources>
+    <string name="app_name">Bharat World</string>
+    <string name="game_subtitle">3D Open-World Life Simulation</string>
+    <string name="prototype_badge">Single-Player Prototype • Cloud Save</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="sign_in_subtitle">Sign in to sync your character, properties, garage, and virtual coins to Firestore.</string>
+    <string name="play_world">Play World</string>
+    <string name="resume_world">Resume World</string>
+    <string name="menu_map">Map</string>
+    <string name="menu_missions">Missions</string>
+    <string name="menu_properties">Properties</string>
+    <string name="menu_garage">Garage</string>
+    <string name="menu_inventory">Inventory</string>
+    <string name="menu_profile">Profile</string>
+    <string name="menu_settings">Settings</string>
+    <string name="action_jump">Jump</string>
+    <string name="action_run">Run</string>
+    <string name="action_sprint">Sprint</string>
+    <string name="action_brake">Brake</string>
+    <string name="action_boost">Boost</string>
+    <string name="action_interact">Interact</string>
+    <string name="action_drive">Drive</string>
+    <string name="action_exit_vehicle">Exit</string>
+    <string name="save_progress">Save</string>
+    <string name="sign_out">Sign Out</string>
+    <string name="multiplayer_notice">Single-player prototype mode. Real-time multiplayer presence requires Firebase Realtime Database configuration; no fake players are simulated.</string>
+    <string name="proposed_pricing_notice">Real-money tiers (₹9–₹100) are proposed future pricing only and not active payments. Unlock and customize properties below using earned virtual ₹c coins.</string>
+</resources>

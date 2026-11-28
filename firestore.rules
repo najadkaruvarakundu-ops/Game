@@ -1,0 +1,230 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidHexColor(val) {
+      return val is string && val.size() >= 4 && val.size() <= 9 && val.matches('^#[0-9A-Fa-f]{6}$');
+    }
+
+    function isValidZone(val) {
+      return val is string && val.size() >= 3 && val.size() <= 20 &&
+             val in ['VILLAGE', 'HIGHWAY', 'CITY', 'RESIDENTIAL', 'PARK'];
+    }
+
+    function isValidHatStyle(val) {
+      return val is string && val.size() >= 3 && val.size() <= 16 &&
+             val in ['NONE', 'CAP', 'TURBAN', 'HELMET'];
+    }
+
+    function isValidPropertyType(val) {
+      return val is string && val.size() >= 4 && val.size() <= 24 &&
+             val in ['LAND', 'STARTER_HOUSE', 'MODERN_HOUSE', 'LUXURY_HOUSE', 'PREMIUM_MANSION'];
+    }
+
+    function isValidBuiltTier(val) {
+      return val is string && val.size() >= 4 && val.size() <= 24 &&
+             val in ['EMPTY', 'STARTER_HOUSE', 'MODERN_HOUSE', 'LUXURY_HOUSE', 'PREMIUM_MANSION'];
+    }
+
+    function isValidVehicleModel(val) {
+      return val is string && val.size() >= 3 && val.size() <= 24 &&
+             val in ['HATCHBACK', 'SUV', 'SPORT_SEDAN', 'MOTORCYCLE', 'AUTO_RICKSHAW'];
+    }
+
+    // --- VALIDATION BLUEPRINTS ---
+    function isValidPlayerProfile(data) {
+      return data.keys().hasAll([
+               'userId', 'displayName', 'spawnZone', 'virtualCoins', 'level', 'xp',
+               'shirtColor', 'pantsColor', 'skinTone', 'hatStyle',
+               'posX', 'posZ', 'missionsCompleted', 'discoveredZones', 'inventoryItems',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'displayName', 'spawnZone', 'virtualCoins', 'level', 'xp',
+               'shirtColor', 'pantsColor', 'skinTone', 'hatStyle',
+               'posX', 'posZ', 'missionsCompleted', 'discoveredZones', 'inventoryItems',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.userId == request.auth.uid &&
+             data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 30 &&
+             isValidZone(data.spawnZone) &&
+             data.virtualCoins is int && data.virtualCoins >= 0 && data.virtualCoins <= 100000000 &&
+             data.level is int && data.level >= 1 && data.level <= 999 &&
+             data.xp is int && data.xp >= 0 && data.xp <= 100000000 &&
+             isValidHexColor(data.shirtColor) &&
+             isValidHexColor(data.pantsColor) &&
+             isValidHexColor(data.skinTone) &&
+             isValidHatStyle(data.hatStyle) &&
+             data.posX is number && data.posX >= -500 && data.posX <= 500 &&
+             data.posZ is number && data.posZ >= -500 && data.posZ <= 500 &&
+             data.missionsCompleted is int && data.missionsCompleted >= 0 && data.missionsCompleted <= 100000 &&
+             data.discoveredZones is list && data.discoveredZones.size() <= 10 &&
+             (data.discoveredZones.size() == 0 || data.discoveredZones[0] is string) &&
+             data.inventoryItems is list && data.inventoryItems.size() <= 40 &&
+             (data.inventoryItems.size() == 0 || data.inventoryItems[0] is string) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidOwnedProperty(data) {
+      return data.keys().hasAll([
+               'userId', 'catalogId', 'propertyName', 'propertyType', 'builtHouseTier',
+               'wallColor', 'roofColor', 'furnitureCount', 'gardenEnabled', 'garageEnabled',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'catalogId', 'propertyName', 'propertyType', 'builtHouseTier',
+               'wallColor', 'roofColor', 'furnitureCount', 'gardenEnabled', 'garageEnabled',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.userId == request.auth.uid &&
+             data.catalogId is string && data.catalogId.size() >= 1 && data.catalogId.size() <= 64 &&
+             data.propertyName is string && data.propertyName.size() >= 2 && data.propertyName.size() <= 60 &&
+             isValidPropertyType(data.propertyType) &&
+             isValidBuiltTier(data.builtHouseTier) &&
+             isValidHexColor(data.wallColor) &&
+             isValidHexColor(data.roofColor) &&
+             data.furnitureCount is int && data.furnitureCount >= 0 && data.furnitureCount <= 50 &&
+             data.gardenEnabled is bool &&
+             data.garageEnabled is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidOwnedVehicle(data) {
+      return data.keys().hasAll([
+               'userId', 'modelKey', 'nickname', 'paintColor', 'accentColor',
+               'speedUpgrade', 'parkedZone', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'modelKey', 'nickname', 'paintColor', 'accentColor',
+               'speedUpgrade', 'parkedZone', 'createdAt', 'updatedAt'
+             ]) &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.userId == request.auth.uid &&
+             isValidVehicleModel(data.modelKey) &&
+             data.nickname is string && data.nickname.size() >= 2 && data.nickname.size() <= 40 &&
+             isValidHexColor(data.paintColor) &&
+             isValidHexColor(data.accentColor) &&
+             data.speedUpgrade is int && data.speedUpgrade >= 1 && data.speedUpgrade <= 5 &&
+             isValidZone(data.parkedZone) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- COLLECTION RULES ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidPlayerProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidPlayerProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         // Action 1: Customize profile & appearance
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'displayName', 'spawnZone', 'shirtColor', 'pantsColor',
+                           'skinTone', 'hatStyle', 'updatedAt'
+                         ]) ||
+                         // Action 2: Save world progress, economy, missions, discovery, inventory
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'virtualCoins', 'level', 'xp', 'posX', 'posZ',
+                           'missionsCompleted', 'discoveredZones', 'inventoryItems', 'updatedAt'
+                         ]) ||
+                         // Action 3: Full profile sync
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'displayName', 'spawnZone', 'virtualCoins', 'level', 'xp',
+                           'shirtColor', 'pantsColor', 'skinTone', 'hatStyle',
+                           'posX', 'posZ', 'missionsCompleted', 'discoveredZones',
+                           'inventoryItems', 'updatedAt'
+                         ])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Subcollection: Owned Properties (Land & Houses)
+      match /properties/{propertyId} {
+        allow get: if isOwner(userId) && isValidId(propertyId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(propertyId) &&
+                         isValidOwnedProperty(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(propertyId) &&
+                         isValidOwnedProperty(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().catalogId == existing().catalogId &&
+                         incoming().propertyType == existing().propertyType &&
+                         incoming().createdAt == existing().createdAt && (
+                           // Action: Build house or customize colors/furniture/garden/garage
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'propertyName', 'builtHouseTier', 'wallColor', 'roofColor',
+                             'furnitureCount', 'gardenEnabled', 'garageEnabled', 'updatedAt'
+                           ])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(propertyId);
+      }
+
+      // Subcollection: Owned Vehicles (Garage)
+      match /vehicles/{vehicleId} {
+        allow get: if isOwner(userId) && isValidId(vehicleId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(vehicleId) &&
+                         isValidOwnedVehicle(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(vehicleId) &&
+                         isValidOwnedVehicle(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().modelKey == existing().modelKey &&
+                         incoming().createdAt == existing().createdAt && (
+                           // Action: Customize paint, nickname, upgrades, or parking zone
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'nickname', 'paintColor', 'accentColor', 'speedUpgrade',
+                             'parkedZone', 'updatedAt'
+                           ])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(vehicleId);
+      }
+    }
+  }
+}
